@@ -1,24 +1,54 @@
-import logo from './logo.svg';
-import './App.css';
+import React, { useEffect, useState } from 'react';
+import { db } from './firebase';
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  doc,
+  deleteDoc,
+  updateDoc
+} from 'firebase/firestore';
+
+import ItemForm from './components/ItemForm';
+import ItemList from './components/ItemList';
+import 'bootstrap/dist/css/bootstrap.min.css';  
 
 function App() {
+  const [items, setItems] = useState([]);
+  const [currentItem, setCurrentItem] = useState(null);
+  const itemsCollection = collection(db, 'items');
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(itemsCollection, (snapshot) => {
+      setItems(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })));
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const addOrEdit = async (item) => {
+    if (currentItem) {
+      await updateDoc(doc(db, 'items', currentItem.id), item);
+      setCurrentItem(null);
+    } else {
+      await addDoc(itemsCollection, item);
+    }
+  };
+
+  const deleteItem = async (id) => {
+    await deleteDoc(doc(db, 'items', id));
+  };
+
+  const editItem = (item) => {
+    setCurrentItem(item);
+  };
+
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+      <div className="container mt-5">
+        <h2 className="text-center mb-4">Firebase CRUD App (Bootstrap UI)</h2>
+        <ItemForm addOrEdit={addOrEdit} currentItem={currentItem} />
+        <ItemList items={items} onEdit={editItem} onDelete={deleteItem} />
+      </div>
   );
 }
 
